@@ -2,7 +2,7 @@
 # Frontend image: build the SPA, then serve it (and reverse-proxy /api to the backend) with
 # unprivileged nginx. The browser only ever talks to this one origin.
 
-FROM node:22-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 RUN npm ci
