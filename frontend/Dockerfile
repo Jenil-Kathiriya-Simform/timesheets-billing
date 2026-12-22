@@ -9,7 +9,9 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM nginxinc/nginx-unprivileged:1.27-alpine AS runtime
+# Stable nginx line on a current Alpine. The previous `1.27-alpine` tag resolved to Alpine 3.21.3 and the
+# Trivy scan in CI found 78 HIGH/CRITICAL OS-package findings (OpenSSL, busybox...). Dependabot proposes bumps.
+FROM nginxinc/nginx-unprivileged:1.30-alpine3.24 AS runtime
 COPY nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY nginx/default.conf /etc/nginx/conf.d/default.conf
 COPY --from=build /app/dist /usr/share/nginx/html
