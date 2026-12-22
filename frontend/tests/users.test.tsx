@@ -269,7 +269,10 @@ describe('user management (admin)', () => {
     const user = userEvent.setup();
 
     await choose(user, 'dev@example.com', 'Deactivate');
-    expect(within(await rowOf('dev@example.com')).getByText('Inactive')).toBeInTheDocument();
+    // Retry until the list has re-rendered after the PATCH (same pattern as the reactivate step below).
+    await waitFor(async () =>
+      expect(within(await rowOf('dev@example.com')).getByText('Inactive')).toBeInTheDocument(),
+    );
     expect(api.calls('PATCH /users/:id')[0]!.body).toEqual({ isActive: false });
     expect(await itemsOf(user, 'dev@example.com')).toEqual([
       'Edit',

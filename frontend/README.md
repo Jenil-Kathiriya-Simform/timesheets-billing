@@ -54,16 +54,16 @@ Only `VITE_*` variables are exposed to browser code; never put secrets in them.
 
 ## Commands
 
-| Command                           | Purpose                                             |
-| --------------------------------- | --------------------------------------------------- |
-| `npm run dev`                     | Dev server on :5173 (fixed port)                    |
-| `npm run build`                   | Type-check, then production build into `dist/`      |
-| `npm run preview`                 | Serve `dist/` on :4173                              |
-| `npm run typecheck`               | `tsc --noEmit`                                      |
-| `npm run lint`                    | ESLint (type-aware, react-hooks, react-refresh)     |
-| `npm run format` / `format:check` | Prettier write / check                              |
-| `npm test`                        | Vitest + React Testing Library (jsdom) once         |
-| `npm run check`                   | typecheck + lint + format:check + test              |
+| Command                           | Purpose                                         |
+| --------------------------------- | ----------------------------------------------- |
+| `npm run dev`                     | Dev server on :5173 (fixed port)                |
+| `npm run build`                   | Type-check, then production build into `dist/`  |
+| `npm run preview`                 | Serve `dist/` on :4173                          |
+| `npm run typecheck`               | `tsc --noEmit`                                  |
+| `npm run lint`                    | ESLint (type-aware, react-hooks, react-refresh) |
+| `npm run format` / `format:check` | Prettier write / check                          |
+| `npm test`                        | Vitest + React Testing Library (jsdom) once     |
+| `npm run check`                   | typecheck + lint + format:check + test          |
 
 ## Structure
 
