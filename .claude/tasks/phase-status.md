@@ -1,6 +1,6 @@
 # Phase Status
 
-**201 track (UNT-T55214):** Phase 11 — CI/CD and Security Scanning is **in progress** (plan approved 2026-12-22; phases 11–17 in `backlog.md`). Phase 10 remains formally open (see below). The phase table covers the 101 track.
+**201 track (UNT-T55214):** Phase 11 — CI/CD and Security Scanning is **complete, awaiting approval** (PR #1) (plan approved 2026-12-22; phases 11–17 in `backlog.md`). Phase 10 remains formally open (see below). The phase table covers the 101 track.
 
 **Active phase:** Phase 10 — Delivery and Walkthrough. Artifacts, docs and verifiable checks are complete; **Docker verification is blocked** (no container runtime available; installing needs sudo).
 **Next step:** on a machine with Docker run `docker compose config` and `docker compose up --build`, then `scripts/walkthrough.sh` and the role-separation checks in `docs/deployment.md`; owner to approve project closure.
@@ -65,4 +65,4 @@ None in the code. To finish Phase 10 someone with Docker must run, and fix anyth
 
 ## 201 track decisions
 - Approved plan (2026-12-22): phases 11 CI/CD, 12 observability, 13 write-path correctness, 14 resilience and scale, 15 auth hardening and scheduled work, 16 deploy to Vercel + Render, 17 design documents. No Azure subscription: Azure modules become a mapping document. `prom-client` dropped (nothing scrapes metrics on Render). Cookies stay same-origin via a Vercel rewrite.
-- Phase 11 findings: the root `.env.example` referenced by `docs/deployment.md` is missing from the repository (added in POC-CI-004); `docs/deployment.md` records a real `docker compose up` on 2026-10-14 while the Phase 10 notes above still say Docker was never run (to be reconciled after the first CI run, POC-CI-004). No push permission has been given yet, so no workflow has run on GitHub.
+- Phase 11 findings: the root `.env.example` referenced by `docs/deployment.md` is missing from the repository (added in POC-CI-004); `docs/deployment.md` records a real `docker compose up` on 2026-10-14 while the Phase 10 notes above still say Docker was never run . Resolved by CI on 2026-12-22: `docker compose up --build`, the demo seed, `scripts/walkthrough.sh` and the three database role-separation checks (with a non-empty `audit_logs`) all passed on a GitHub runner (https://github.com/Jenil-Kathiriya-Simform/timesheets-billing/actions/runs/50998019696). The Phase 10 notes above that say Docker was never run are historical.
