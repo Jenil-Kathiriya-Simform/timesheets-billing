@@ -72,6 +72,7 @@ services:
       NODE_ENV: development # the seed script refuses to run as production; this is the one-shot CLI only
       DATABASE_URL: postgresql://timesheets_app:${DB_APP_PASSWORD}@db:5432/${DB_NAME:-timesheets}?schema=public
       SEED_PASSWORD: ${SEED_PASSWORD:-} # optional here; seed.ts refuses to run unless it is 8+ characters
+      JWT_SECRET: ${JWT_SECRET:?set JWT_SECRET in .env} # not used to sign anything here: seed.ts shares the backend's env validation, which requires it
     depends_on:
       migrate: { condition: service_completed_successfully }
     restart: "no"

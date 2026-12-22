@@ -52,11 +52,16 @@ export default defineConfig({
           },
         },
         {
-          command: `npx vite --port ${frontendPort} --strictPort`,
+          // --host 127.0.0.1: the readiness URL and baseURL below are IPv4. Without it Vite binds to
+          // "localhost", which on machines resolving it to ::1 first (e.g. GitHub's runners) is not
+          // reachable on 127.0.0.1, so the readiness check timed out.
+          command: `npx vite --host 127.0.0.1 --port ${frontendPort} --strictPort`,
           env: { VITE_API_URL: `http://127.0.0.1:${backendPort}/api` }, // cross-origin to the backend: CORS allows both origins above
           url: `http://127.0.0.1:${frontendPort}`,
           reuseExistingServer: false,
           timeout: 60_000,
+          stdout: 'pipe', // show server output in the log when startup fails
+          stderr: 'pipe',
         },
       ],
 });

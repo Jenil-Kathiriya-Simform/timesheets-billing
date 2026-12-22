@@ -1,0 +1,263 @@
+# Continuous integration. Every job runs the same commands a developer runs locally, so a red job
+# is reproducible on a laptop. See docs/ci-cd.md for what each job proves and how to read a failure.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Least privilege: jobs only read the repository. Nothing here can push, tag or write to PRs.
+permissions:
+  contents: read
+
+# A newer push to the same branch/PR cancels the older run (saves minutes, avoids stale results).
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: "22"
+
+jobs:
+  backend:
+    name: Backend (typecheck, lint, test, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:14-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: timesheets_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    defaults:
+      run:
+        working-directory: backend
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/timesheets_dev?schema=public
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+      # `npm test` and the Prisma config read backend/.env (node --env-file). CI has no secret store
+      # entry for this throwaway database, so the file is generated per run: nothing is committed.
+      - name: Create backend/.env for this run
+        run: |
+          {
+            echo "NODE_ENV=development"
+            echo "DATABASE_URL=$DATABASE_URL"
+            echo "JWT_SECRET=$(openssl rand -base64 48)"
+            echo "FRONTEND_URL=http://localhost:5173"
+          } > .env
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      # `pretest` creates the derived *_test database and applies every migration to it, then Vitest runs.
+      - run: npm test
+      - run: npm run build
+
+  frontend:
+    name: Frontend (typecheck, lint, test, build)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run lint
+      - run: npm run format:check
+      - run: npm test
+      - run: npm run build
+
+  audit:
+    name: Dependency audit (production dependencies)
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+      # Only what ships to users: dev tooling advisories do not reach production. High and critical
+      # fail the job; lower severities are reported by Dependabot instead of blocking every PR.
+      # `npm audit` reads the lockfile, so no `npm ci` (and no Prisma postinstall) is needed here.
+      # Backend: also --omit=optional, exactly like the production image (backend/Dockerfile). npm lists
+      # the Prisma CLI chain (effect, mysql2) as an optional peer of @prisma/client; it is not installed
+      # in the runtime image, so its advisories cannot reach production (ADR 0002).
+      - name: Audit backend
+        working-directory: backend
+        run: npm audit --omit=dev --omit=optional --audit-level=high
+      - name: Audit frontend
+        working-directory: frontend
+        run: npm audit --omit=dev --audit-level=high
+
+  e2e:
+    name: End-to-end (Playwright, Chrome)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:14-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: timesheets_dev
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/timesheets_dev?schema=public
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            backend/package-lock.json
+            frontend/package-lock.json
+      - name: Create backend/.env for this run
+        working-directory: backend
+        run: |
+          {
+            echo "NODE_ENV=development"
+            echo "DATABASE_URL=$DATABASE_URL"
+            echo "JWT_SECRET=$(openssl rand -base64 48)"
+            echo "FRONTEND_URL=http://localhost:5173"
+          } > .env
+      - run: npm ci
+        working-directory: backend
+      - run: npm ci
+        working-directory: frontend
+      # The suite uses `channel: 'chrome'` (system Chrome). GitHub's Ubuntu image already has it.
+      - name: Run Playwright suite
+        working-directory: frontend
+        run: npm run e2e
+      - name: Upload failure artifacts
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-failures
+          path: |
+            frontend/test-results/
+            frontend/playwright-report/
+          if-no-files-found: ignore
+          retention-days: 7
+
+  docker:
+    name: Docker (build, scan, compose up, walkthrough)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      WEB_PORT: "8080"
+    steps:
+      - uses: actions/checkout@v4
+
+      # Throwaway secrets for this run only (alphanumeric: they are embedded in connection URLs).
+      - name: Generate .env for this run
+        run: |
+          {
+            echo "POSTGRES_SUPERUSER_PASSWORD=$(openssl rand -hex 24)"
+            echo "DB_OWNER_PASSWORD=$(openssl rand -hex 24)"
+            echo "DB_APP_PASSWORD=$(openssl rand -hex 24)"
+            echo "JWT_SECRET=$(openssl rand -base64 48 | tr -d '\n')"
+            echo "PUBLIC_ORIGIN=http://localhost:8080"
+          } > .env
+          echo "SEED_PASSWORD=$(openssl rand -hex 12)Aa1" > .seed.env
+
+      - name: Validate compose file
+        run: docker compose config --quiet
+
+      - name: Build images
+        run: docker compose build backend web
+
+      # Fails on fixable HIGH/CRITICAL vulnerabilities in the OS packages and libraries of the images.
+      # ignore-unfixed: a vulnerability with no available fix cannot be acted on, so it must not block.
+      - name: Scan backend image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: timesheets-backend
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+      - name: Scan web image
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          image-ref: timesheets-web
+          severity: HIGH,CRITICAL
+          ignore-unfixed: true
+          exit-code: "1"
+
+      - name: Start the stack
+        run: docker compose up -d
+
+      - name: Wait until healthy through nginx
+        run: |
+          for i in $(seq 1 60); do
+            if curl -fsS http://localhost:8080/api/health/db | grep -q '"database":"up"'; then
+              echo "stack is up after ${i}x2s"; exit 0
+            fi
+            sleep 2
+          done
+          echo "stack did not become healthy"; docker compose ps; docker compose logs --no-color; exit 1
+
+      - name: Seed demo users
+        run: |
+          set -a; . ./.seed.env; set +a
+          docker compose --profile demo run --rm seed
+
+      - name: Scripted walkthrough
+        run: |
+          . ./.seed.env
+          BASE_URL=http://localhost:8080 DEMO_PASSWORD="$SEED_PASSWORD" scripts/walkthrough.sh
+
+      # Proves the application database role cannot weaken the lock/audit guards (ADR 0005, 0011).
+      # Runs after the walkthrough so audit_logs is NOT empty: an empty-table DELETE would prove nothing.
+      - name: Database role separation
+        run: |
+          set -u
+          expect_fail() {
+            local pattern=$1 sql=$2 out
+            if out=$(docker compose exec -T db psql -U timesheets_app -d timesheets -c "$sql" 2>&1); then
+              echo "EXPECTED FAILURE but succeeded: $sql"; echo "$out"; exit 1
+            fi
+            echo "$out" | grep -q "$pattern" || { echo "wrong error for: $sql"; echo "$out"; exit 1; }
+            echo "ok (refused): $sql"
+          }
+          docker compose exec -T db psql -U timesheets_app -d timesheets -tAc "SELECT count(*) FROM audit_logs" | grep -qv '^0$' \
+            || { echo "audit_logs is empty; the check would prove nothing"; exit 1; }
+          expect_fail "must be owner of table" "ALTER TABLE time_entries DISABLE TRIGGER time_entries_period_lock;"
+          expect_fail "permission denied" "TRUNCATE time_entries;"
+          expect_fail "AUDIT_APPEND_ONLY" "DELETE FROM audit_logs;"
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose ps -a; docker compose logs --no-color --tail=200
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

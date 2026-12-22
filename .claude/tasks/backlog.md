@@ -111,4 +111,64 @@ Status: **delivery artifacts complete; Docker verification Blocked** (no contain
 - **POC-OPS-005** Known limitations and future improvements (`docs/known-limitations.md`). P1. Status: Done.
 - Remaining to close the project: run `docker compose config` and `docker compose up --build` on a machine with Docker, run `scripts/walkthrough.sh` against it, run the role-separation checks in `docs/deployment.md`, and fix whatever fails.
 
+---
+
+# 201 track — React to Full Stack 201 (UNT-T55214)
+
+Source: `React-to-Fullstack-201.html` (Stage 1 build, Stage 2 ship and support, Stage 3 design). Plan approved by the owner on 2026-12-22. **Deployment target: Vercel (frontend) + Render (backend and PostgreSQL); no Azure subscription**, so the Azure modules (2.16–2.18) are covered by an "Azure equivalent" mapping in Phase 17, not implemented. Each phase ends with a completion report and waits for approval. Sizes are relative (S/M/L), not estimates.
+
+Deliberately out of scope (no use case in this app; each is recorded with its reason in Phase 17): MongoDB 1.15, Redis caching 1.16, queues 2.8, real-time 2.14, webhooks 2.15, email 2.13, file-import processing 2.12, microservices 3.7, worker threads 1.1, OIDC/Entra 1.9 (no tenant).
+
+## Phase 11 — CI/CD and Security Scanning (S–M) · modules 2.11, 2.6, 2.10
+Status: **Complete, awaiting approval** (PR #1, branch `phase-11-ci-cd`). All five jobs green: https://github.com/Jenil-Kathiriya-Simform/timesheets-billing/actions/runs/50998019696. Red runs were observed on the way and each was a real finding (see ADR 0021).
+- **POC-CI-001** Backend CI job: Node 22, `postgres:14` service, typecheck, lint, format check, tests, build. P0. Acceptance: job green on GitHub; the same commands pass locally. Status: Done (green on GitHub: typecheck, lint, format, 383 tests, build).
+- **POC-CI-002** Frontend CI job: typecheck, lint, format check, unit tests, build. P0. Same acceptance. Status: Done (green on GitHub; 264 tests; also fixed a Prettier violation and a racy test).
+- **POC-CI-003** Security job + Dependabot: `npm audit --omit=dev --audit-level=high` for both packages; `.github/dependabot.yml` (npm ×2, Docker ×2, Actions, weekly, grouped). P0. Acceptance: job fails when a high-severity production dependency is present (demonstrated locally: the audit exited 1 on the old lockfiles with 5 shipped-set advisories, 0 after a non-breaking `npm audit fix`, Prisma 7.10.0 → 7.10.1). Status: Done (green on GitHub; the red state was observed locally before the fix).
+- **POC-CI-004** Docker job: validate and build both images, Trivy scan (HIGH/CRITICAL, fixable), `docker compose up` from a generated `.env`, health through nginx, demo seed, `scripts/walkthrough.sh`, role-separation SQL checks. Adds the missing root `.env.example`. P0. Acceptance: all steps green on GitHub; then reconcile the "Docker never executed" statements in `phase-status.md`/`known-limitations.md` with the real outcome. Status: Done. Root `.env.example` added. First runs were red and each exposed a real problem: a non-existent Trivy tag, backend image findings (bundled npm removed), 78 then 6 nginx/OS findings (web image rebuilt on Alpine's patched nginx), and the seed service missing `JWT_SECRET`. Green: build, scan, `compose up`, health through nginx, seed, walkthrough, role-separation checks.
+- **POC-CI-005** e2e job: Playwright suite (Chrome) against dev servers and a Postgres service; reports uploaded on failure. P1. Status: Done (green on GitHub, 30 tests; fixed Vite binding to IPv4 for runners).
+- **POC-CI-006** `docs/ci-cd.md` and ADR 0021 (what runs when, what is pinned, what each job proves, how to read a failure). P1. Status: Done (`docs/ci-cd.md`, `docs/decisions/0021-ci-pipeline.md`).
+- Phase acceptance: all six tasks verified on GitHub (green) and red runs observed for real defects. Met.
+
+## Phase 12 — Observability (M) · modules 2.1, 1.4, 2.3 (2.2 reduced)
+- **POC-OBS-001** Structured JSON logging with `pino` + `pino-http`, `LOG_LEVEL` env; no `console.*` left in `backend/src`. P0.
+- **POC-OBS-002** Redaction of authorization, cookies, passwords, tokens; test asserts no secret in log output for login/refresh. P0.
+- **POC-OBS-003** Correlation ID (`X-Request-Id`: accept a valid inbound value or generate; `AsyncLocalStorage`; response header; on every log line). The error JSON shape is unchanged. P0.
+- **POC-OBS-004** `/api/health/live` and `/api/health/ready` (existing endpoints kept); Compose healthcheck uses ready. P1.
+- **POC-OBS-005** Basic request metrics **in logs** (duration, status); `prom-client` dropped from the plan because nothing on Render scrapes `/metrics` (ADR records this). P2.
+- Docs: `docs/observability.md` (including audit trail versus logs), ADR 0022. New dependencies: `pino`, `pino-http`.
+
+## Phase 13 — Write-Path Correctness (M–L) · modules 1.8, 2.5, 1.13, 1.3
+- **POC-DATA-001** Optimistic locking: `version` on `time_entries` (new migration); stale version → 409 `STALE_VERSION`; frontend shows a reload message; parallel-edit test; interaction test with the period-lock trigger. P0.
+- **POC-DATA-002** Idempotency keys for create-entry and submit (`idempotency_keys`, written in the same transaction as the write); replay returns the stored response; same key + different body → 422; concurrent duplicate → 409. P0.
+- **POC-DATA-003** Audit project, budget, archive and user-administration changes (before/after, append-only). P1.
+- **POC-DATA-004** Read-only admin audit view in the frontend. P2.
+- Docs: API contract, database design, ADRs 0023–0024. No new dependencies.
+
+## Phase 14 — Resilience and Scale (M–L) · modules 2.4, 2.7, 1.11, 1.6, 1.4
+- **POC-PERF-001** Server request/header timeouts, DB `statement_timeout` and `idle_in_transaction_session_timeout`, forced-exit shutdown timer. P0.
+- **POC-PERF-002** `PG_POOL_MAX` env with documented sizing; global per-IP rate limiter (existing `express-rate-limit`), stricter on writes; 429 with `Retry-After`. P1.
+- **POC-PERF-003** Cursor (keyset) pagination for entries and submissions, replacing the row caps; frontend, OpenAPI and e2e updated; concurrent-insert test. P0.
+- **POC-PERF-004** k6 load test on two years of synthetic data, p50/p95/p99 and `EXPLAIN` in `docs/performance.md`; an index only if the plan proves it. P1.
+- ADR 0025. No new npm dependencies.
+
+## Phase 15 — Auth Hardening and Scheduled Work (M) · modules 1.9, 2.9
+- **POC-AUTH-010** Refresh-token families: reuse of a rotated token revokes the whole family. P0.
+- **POC-AUTH-011** "Sign out everywhere", also used after an admin password reset. P1.
+- **POC-JOB-001** Cleanup job (expired sessions and idempotency keys) with an in-process timer plus `pg_try_advisory_lock` (no overlap across instances); logs counts. Note: a sleeping Render free instance does not run it. P1.
+- ADR 0026. No new dependencies.
+
+## Phase 16 — Deploy to Vercel and Render (M) · modules 2.10, 2.11, 2.17 (equivalent)
+- **POC-DEP-001** Render PostgreSQL and backend (existing Dockerfile; `prisma migrate deploy` as pre-deploy; secrets in Render env). P0.
+- **POC-DEP-002** Vercel frontend with a `vercel.json` rewrite of `/api/*` to the backend, so the browser stays on ONE origin (cookies, Origin check and `__Host-` prefixes from ADR 0019 stay unchanged). P0.
+- **POC-DEP-003** Production configuration (`FRONTEND_URL`, exact `TRUST_PROXY` hop count verified with a real request, `JWT_SECRET`); second DB role for the app if Render allows it, otherwise documented as a limitation. P0.
+- **POC-DEP-004** Deploy only after CI passes; `scripts/walkthrough.sh` against the live URL. P0.
+- **POC-DEP-005** `docs/deployment-vercel-render.md` runbook (deploy, roll back, rotate secrets, restore a backup, free-tier cold starts and database expiry). P1.
+
+## Phase 17 — Design Documents and 201 Coverage (M, documentation only) · Stage 3, 2.16–2.18 as mapping
+- **POC-DES-001** STRIDE threat model with trust boundaries mapped to existing controls. P1.
+- **POC-DES-002** Scalability, availability and disaster-recovery analysis from the Phase 14 measurements (RTO/RPO proposals, single points of failure). P1.
+- **POC-DES-003** Event-driven / outbox design for approval notifications (design only). P2.
+- **POC-DES-004** Azure-equivalent mapping (Render secrets ↔ Key Vault, Render Postgres ↔ Azure Database for PostgreSQL, …), design only. P2.
+- **POC-DES-005** 201 module coverage matrix (all modules: done, partial, or skipped with reason and evidence). P0 for the review.
+
 _Phases 1–10 are outlines; each is split into fully specified tasks (dependencies, acceptance criteria, test expectations, docs) when proposed for approval._

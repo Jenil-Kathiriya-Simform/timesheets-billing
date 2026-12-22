@@ -25,7 +25,15 @@ COPY package.json package-lock.json ./
 # generated client is already compiled into dist/ by the build stage.
 # --omit=optional: npm treats `prisma` as an optional peer of @prisma/client and would install the CLI
 # (+ typescript, react-dom...) even with --omit=dev: 344 MB instead of 91 MB (measured).
-RUN npm ci --omit=dev --omit=optional --ignore-scripts && npm rebuild argon2 && npm cache clean --force
+# The running container only executes `node dist/server.js`; it never needs a package manager. The npm
+# bundled in the base image carries its own dependencies (brace-expansion, cross-spawn, ...) that
+# Trivy flags as HIGH/CRITICAL; removing npm and corepack removes that attack surface instead of
+# suppressing the findings. It is removed in the SAME layer, after the install (otherwise the files
+# would still sit in an earlier layer and the image would not shrink). The `build` stage keeps npm:
+# the `migrate` and `seed` services need it.
+RUN npm ci --omit=dev --omit=optional --ignore-scripts && npm rebuild argon2 && npm cache clean --force \
+    && rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack \
+       /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack
 COPY --from=build /app/dist ./dist
 USER node
 EXPOSE 3000
