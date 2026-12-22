@@ -14,7 +14,7 @@ RUN npm run build
 # nginx CVEs (fixed in 1.30.7) while no published image had the fix, but Alpine's repository did
 # (nginx 1.30.9). The trade-off: we now own the small main config (nginx/nginx.conf) and the non-root
 # setup, which the image used to provide. `apk upgrade` at build time keeps every package current.
-FROM alpine:3.24 AS runtime
+FROM alpine:3.25 AS runtime
 RUN apk upgrade --no-cache && apk add --no-cache nginx
 COPY nginx/nginx.conf /etc/nginx/nginx.conf
 COPY nginx/security-headers.conf /etc/nginx/snippets/security-headers.conf
