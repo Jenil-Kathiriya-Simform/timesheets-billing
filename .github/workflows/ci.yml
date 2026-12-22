@@ -198,14 +198,14 @@ jobs:
       # Fails on fixable HIGH/CRITICAL vulnerabilities in the OS packages and libraries of the images.
       # ignore-unfixed: a vulnerability with no available fix cannot be acted on, so it must not block.
       - name: Scan backend image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: timesheets-backend
           severity: HIGH,CRITICAL
           ignore-unfixed: true
           exit-code: "1"
       - name: Scan web image
-        uses: aquasecurity/trivy-action@0.28.0
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
           image-ref: timesheets-web
           severity: HIGH,CRITICAL
