@@ -4,7 +4,7 @@
 #             `migrate` and `seed` services in docker-compose.yml) because it has the Prisma CLI / tsx.
 #   runtime - production dependencies + compiled output only, runs as the unprivileged `node` user.
 
-FROM node:22-bookworm-slim AS build
+FROM node:26-bookworm-slim AS build
 WORKDIR /app
 # The schema, Prisma config and tsconfig must exist before `npm ci` (its postinstall runs
 # `prisma generate`, which reads tsconfig.json to choose the import extension: without it the generated
@@ -17,7 +17,7 @@ COPY src ./src
 COPY scripts ./scripts
 RUN npm run build
 
-FROM node:22-bookworm-slim AS runtime
+FROM node:26-bookworm-slim AS runtime
 ENV NODE_ENV=production
 WORKDIR /app
 COPY package.json package-lock.json ./
