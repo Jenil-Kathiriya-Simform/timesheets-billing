@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { LOG_LEVELS } from '../logging/logger.js';
 
 const envSchema = z.object({
   // Fail-safe default: if NODE_ENV is forgotten the app behaves as production (production-only
@@ -30,6 +31,8 @@ const envSchema = z.object({
     .positive()
     .max(24 * 30)
     .default(8),
+  // Minimum severity written to stdout as JSON lines. `debug` adds health-probe request lines.
+  LOG_LEVEL: z.enum(LOG_LEVELS).default('info'),
   LOGIN_RATE_LIMIT_MAX: z.coerce.number().int().min(1).default(10),
   // Coarse cap on ALL login attempts per IP (successful ones cost an argon2 hash and a session row).
   LOGIN_ATTEMPT_LIMIT_MAX: z.coerce.number().int().min(1).default(100),

@@ -130,12 +130,13 @@ Status: **Complete, awaiting approval** (PR #1, branch `phase-11-ci-cd`). All fi
 - Phase acceptance: all six tasks verified on GitHub (green) and red runs observed for real defects. Met.
 
 ## Phase 12 — Observability (M) · modules 2.1, 1.4, 2.3 (2.2 reduced)
-- **POC-OBS-001** Structured JSON logging with `pino` + `pino-http`, `LOG_LEVEL` env; no `console.*` left in `backend/src`. P0.
-- **POC-OBS-002** Redaction of authorization, cookies, passwords, tokens; test asserts no secret in log output for login/refresh. P0.
-- **POC-OBS-003** Correlation ID (`X-Request-Id`: accept a valid inbound value or generate; `AsyncLocalStorage`; response header; on every log line). The error JSON shape is unchanged. P0.
-- **POC-OBS-004** `/api/health/live` and `/api/health/ready` (existing endpoints kept); Compose healthcheck uses ready. P1.
-- **POC-OBS-005** Basic request metrics **in logs** (duration, status); `prom-client` dropped from the plan because nothing on Render scrapes `/metrics` (ADR records this). P2.
+- **POC-OBS-001** (Done) Structured JSON logging with `pino` + `pino-http`, `LOG_LEVEL` env; no `console.*` left in `backend/src`. P0.
+- **POC-OBS-002** (Done) Redaction of authorization, cookies, passwords, tokens; test asserts no secret in log output for login/refresh. P0.
+- **POC-OBS-003** (Done) Correlation ID (`X-Request-Id`: accept a valid inbound value or generate; `AsyncLocalStorage`; response header; on every log line). The error JSON shape is unchanged. P0.
+- **POC-OBS-004** (Done locally; Docker healthcheck on `ready` awaits the CI Docker job) `/api/health/live` and `/api/health/ready` (existing endpoints kept); Compose healthcheck uses ready. P1.
+- **POC-OBS-005** (Done) Basic request metrics **in logs** (duration, status); `prom-client` dropped from the plan because nothing on Render scrapes `/metrics` (ADR records this). P2.
 - Docs: `docs/observability.md` (including audit trail versus logs), ADR 0022. New dependencies: `pino`, `pino-http`.
+- **Status (2026-12-22):** implemented on branch `phase-12-observability`; backend typecheck, lint, format, 404 tests and build pass locally (21 new tests in `observability.test.ts`). CI result pending. Awaiting approval.
 
 ## Phase 13 — Write-Path Correctness (M–L) · modules 1.8, 2.5, 1.13, 1.3
 - **POC-DATA-001** Optimistic locking: `version` on `time_entries` (new migration); stale version → 409 `STALE_VERSION`; frontend shows a reload message; parallel-edit test; interaction test with the period-lock trigger. P0.

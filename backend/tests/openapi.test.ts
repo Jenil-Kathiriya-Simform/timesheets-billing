@@ -245,7 +245,7 @@ describe('specification structure', () => {
     }
     expect([...registered].filter((r) => !documented.has(r))).toEqual([]); // undocumented routes
     expect([...documented].filter((d) => !registered.has(d))).toEqual([]); // documented but not real
-    expect(registered.size).toBe(36);
+    expect(registered.size).toBe(38);
   });
 });
 
@@ -254,6 +254,8 @@ describe('documented behaviour matches the real API', () => {
 
   it('health, auth and user administration', async () => {
     expect((await call('anon', 'get', '/health', '/health')).status).toBe(200);
+    expect((await call('anon', 'get', '/health/live', '/health/live')).status).toBe(200);
+    expect((await call('anon', 'get', '/health/ready', '/health/ready')).status).toBe(200);
     expect((await call('anon', 'get', '/health/db', '/health/db')).status).toBe(200);
 
     expect(

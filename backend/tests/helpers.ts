@@ -15,6 +15,7 @@ export const testEnv: Env = {
   ACCESS_TOKEN_TTL_MINUTES: 15,
   SESSION_TTL_HOURS: 8,
   TRUST_PROXY: 0,
+  LOG_LEVEL: 'silent',
   // High so suites that log in many times never hit it; the dedicated test builds its own app.
   LOGIN_ATTEMPT_LIMIT_MAX: 1_000_000,
   // High by default so unrelated tests never trip it; the rate-limit test builds its own app.

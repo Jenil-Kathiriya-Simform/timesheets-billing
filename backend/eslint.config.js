@@ -15,6 +15,15 @@ export default tseslint.config(
     rules: {
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/consistent-type-imports': 'error',
+      // Logs go through the pino logger (structured, redacted, carrying the request id).
+      'no-console': 'error',
+    },
+  },
+  {
+    // Command-line scripts print for a human; they are not the request path.
+    files: ['prisma/**/*.ts', 'scripts/**/*.ts', 'tests/**/*.ts'],
+    rules: {
+      'no-console': 'off',
     },
   },
   { files: ['*.js'], ...tseslint.configs.disableTypeChecked },

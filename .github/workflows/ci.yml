@@ -218,7 +218,7 @@ jobs:
       - name: Wait until healthy through nginx
         run: |
           for i in $(seq 1 60); do
-            if curl -fsS http://localhost:8080/api/health/db | grep -q '"database":"up"'; then
+            if curl -fsS http://localhost:8080/api/health/ready | grep -q '"database":"up"'; then
               echo "stack is up after ${i}x2s"; exit 0
             fi
             sleep 2

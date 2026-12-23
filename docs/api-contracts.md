@@ -28,6 +28,12 @@ Swagger UI: `GET /api-docs`; OpenAPI 3.0 JSON: `GET /api-docs.json` (outside `/a
 - Unknown routes return 404 `NOT_FOUND`; malformed JSON bodies return 400 `VALIDATION_ERROR`; validation failures include `details: [{ location, path, message }]`.
 - Implemented and tested in Phase 1 (`backend/tests/health.test.ts`).
 
+### Request id (every route)
+Every response carries `X-Request-Id`. A caller may supply one (8–64 characters of `A-Za-z0-9._-`); anything else is replaced by a generated UUID. The error JSON shape is unchanged. See `docs/observability.md`.
+
+### GET /api/health/live and GET /api/health/ready (Phase 12)
+- `/live` is the same response as `GET /api/health` and never touches the database. `/ready` is the same as `/db` below. Both old paths remain.
+
 ### GET /api/health/db
 - Auth: none (public; reveals only up/down). Runs `SELECT 1` through Prisma.
 - 200: `{ "status": "ok", "database": "up" }`
