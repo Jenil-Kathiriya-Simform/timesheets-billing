@@ -1,4 +1,5 @@
 import type { ErrorRequestHandler, RequestHandler } from 'express';
+import type { Logger } from 'pino';
 import { AppError, type ErrorCode } from '../errors/app-error.js';
 import { postgresErrorCode } from '../errors/prisma-errors.js';
 import { Prisma } from '../generated/prisma/client.js';
@@ -37,10 +38,18 @@ export const notFoundHandler: RequestHandler = (req, _res, next) => {
 };
 
 /** Single place that turns errors into the API error shape. Never leaks internals. */
-export function createErrorHandler(options: { logErrors: boolean }): ErrorRequestHandler {
+export function createErrorHandler(options: {
+  logErrors: boolean;
+  logger?: Logger;
+}): ErrorRequestHandler {
   // Express identifies error handlers by their 4-argument signature.
   // eslint-disable-next-line @typescript-eslint/no-unused-vars
-  return (err: unknown, _req, res, _next) => {
+  return (err: unknown, req, res, _next) => {
+    // Unexpected errors only (the rest are the caller's fault and already show up as a 4xx request line).
+    const logUnexpected = (): void => {
+      if (options.logErrors) (req.log ?? options.logger)?.error({ err }, 'Unhandled error');
+    };
+
     if (err instanceof AppError) {
       res.status(err.status).json({
         error: {
@@ -71,7 +80,7 @@ export function createErrorHandler(options: { logErrors: boolean }): ErrorReques
     }
 
     if (isTransientDatabaseError(err)) {
-      if (options.logErrors) console.error(err);
+      logUnexpected();
       res.status(503).json({
         error: {
           code: 'SERVICE_UNAVAILABLE',
@@ -81,7 +90,7 @@ export function createErrorHandler(options: { logErrors: boolean }): ErrorReques
       return;
     }
 
-    if (options.logErrors) console.error(err);
+    logUnexpected();
     res.status(500).json({
       error: { code: 'INTERNAL_ERROR', message: 'An unexpected error occurred' },
     });

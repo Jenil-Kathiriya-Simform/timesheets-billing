@@ -1,6 +1,6 @@
 # Phase Status
 
-**201 track (UNT-T55214):** Phase 11 — CI/CD and Security Scanning is **complete, awaiting approval** (PR #1) (plan approved 2026-12-22; phases 11–17 in `backlog.md`). Phase 10 remains formally open (see below). The phase table covers the 101 track.
+**201 track (UNT-T55214):** Phase 11 — CI/CD and Security Scanning is **complete and merged** (PR #1, approved 2026-12-22). Phase 12 — Observability is **implemented locally, awaiting CI and approval** (branch `phase-12-observability`) (plan approved 2026-12-22; phases 11–17 in `backlog.md`). Phase 10 remains formally open (see below). The phase table covers the 101 track.
 
 **Active phase:** Phase 10 — Delivery and Walkthrough. Artifacts, docs and verifiable checks are complete; **Docker verification is blocked** (no container runtime available; installing needs sudo).
 **Next step:** on a machine with Docker run `docker compose config` and `docker compose up --build`, then `scripts/walkthrough.sh` and the role-separation checks in `docs/deployment.md`; owner to approve project closure.
